@@ -1,0 +1,146 @@
+import maya.cmds as cmds
+from PySide2 import QtWidgets
+
+
+class LightGroupTool(QtWidgets.QDialog):
+
+    def __init__(self, parent=None):
+
+        super(LightGroupTool, self).__init__(parent)
+
+        self.setWindowTitle("Arnold AOV Light Group")
+
+        self.resize(400, 350)
+
+        self.createWidgets()
+
+        self.createLayout()
+
+        self.createConnections()
+
+        self.refreshLights()
+
+
+
+    def createWidgets(self):
+
+        self.lightList = QtWidgets.QListWidget()
+
+        self.groupLine = QtWidgets.QLineEdit()
+
+        self.groupLine.setPlaceholderText("Example: Key")
+
+        self.refreshButton = QtWidgets.QPushButton("Refresh")
+
+        self.applyButton = QtWidgets.QPushButton("Apply")
+
+
+
+    def createLayout(self):
+
+        layout = QtWidgets.QVBoxLayout(self)
+
+        layout.addWidget(QtWidgets.QLabel("Selected Lights"))
+
+        layout.addWidget(self.lightList)
+
+        form = QtWidgets.QFormLayout()
+
+        form.addRow("Light Group", self.groupLine)
+
+        layout.addLayout(form)
+
+        buttons = QtWidgets.QHBoxLayout()
+
+        buttons.addWidget(self.refreshButton)
+
+        buttons.addWidget(self.applyButton)
+
+        layout.addLayout(buttons)
+
+
+
+    def createConnections(self):
+
+        self.refreshButton.clicked.connect(self.refreshLights)
+
+        self.applyButton.clicked.connect(self.applyLightGroup)
+
+
+
+    def getSelectedLightShapes(self):
+
+        result = []
+
+        selection = cmds.ls(selection=True, long=True)
+
+        for obj in selection:
+
+            shapes = cmds.listRelatives(
+                obj,
+                shapes=True,
+                fullPath=True
+            ) or []
+
+            for shape in shapes:
+
+                if cmds.attributeQuery(
+                    "aiAov",
+                    node=shape,
+                    exists=True
+                ):
+
+                    result.append(shape)
+
+        return result
+
+
+
+    def refreshLights(self):
+
+        self.lightList.clear()
+
+        for light in self.getSelectedLightShapes():
+
+            self.lightList.addItem(light)
+
+
+
+    def applyLightGroup(self):
+
+        groupName = self.groupLine.text().strip()
+
+        if groupName == "":
+
+            cmds.warning("Enter a Light Group name.")
+
+            return
+
+        count = 0
+
+        for light in self.getSelectedLightShapes():
+
+            cmds.setAttr(
+                light + ".aiAov",
+                groupName,
+                type="string"
+            )
+
+            count += 1
+
+        cmds.inViewMessage(
+            amg="<hl>{}</hl> light(s) updated.".format(count),
+            pos="topCenter",
+            fade=True
+        )
+
+
+
+try:
+    lightGroupTool.close()
+    lightGroupTool.deleteLater()
+except:
+    pass
+
+lightGroupTool = LightGroupTool()
+lightGroupTool.show()
